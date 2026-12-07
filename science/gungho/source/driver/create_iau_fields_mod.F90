@@ -25,7 +25,8 @@ module create_iau_fields_mod
   use section_choice_config_mod,     only : iau_surf, &
                                             iau_sst
 #ifdef UM_PHYSICS
-  use iau_config_mod,                only : iau_use_addinf,  &
+  use iau_config_mod,                only : iau_dust,        &
+                                            iau_use_addinf,  &
                                             iau_use_bcorr,   &
                                             iau_use_pertinc, &
                                             iau_wet_density
@@ -128,6 +129,24 @@ module create_iau_fields_mod
         read_behaviour=read_behaviour )
 
 #ifdef UM_PHYSICS
+    if ( iau_dust ) then
+       call setup_field( iau_fields, depository, prognostic_fields, &
+          "n_acc_ins_inc", Wtheta, mesh, checkpoint_restart_flag, &
+          read_behaviour=read_behaviour )
+
+        call setup_field( iau_fields, depository, prognostic_fields, &
+          "acc_ins_du_inc", Wtheta, mesh, checkpoint_restart_flag, &
+          read_behaviour=read_behaviour )
+
+        call setup_field( iau_fields, depository, prognostic_fields, &
+          "n_cor_ins_inc", Wtheta, mesh, checkpoint_restart_flag, &
+          read_behaviour=read_behaviour )
+
+        call setup_field( iau_fields, depository, prognostic_fields, &
+          "cor_ins_du_inc", Wtheta, mesh, checkpoint_restart_flag, &
+          read_behaviour=read_behaviour )
+    end if
+
     ! IAU control-pert pert increment fields
     if ( iau_use_pertinc ) then
       call log_event( 'Create IAU pert fields', LOG_LEVEL_INFO )
@@ -258,11 +277,15 @@ module create_iau_fields_mod
     else
       rho_inc_name = "rho_tot_inc"
     end if
-    call create_iau_additional_fields ( mesh, modeldb, "iau_tot_inc",         &
-                                        "u_in_w3_tot_inc", "v_in_w3_tot_inc", &
-                                        "q_tot_inc", "qcl_tot_inc",           &
-                                        "qcf_tot_inc", "theta_tot_inc",       &
-                                        "exner_tot_inc", rho_inc_name )
+    call create_iau_additional_fields ( mesh, modeldb, "iau_tot_inc",              &
+                                        "u_in_w3_tot_inc", "v_in_w3_tot_inc",      &
+                                        "q_tot_inc", "qcl_tot_inc",                &
+                                        "qcf_tot_inc", "theta_tot_inc",            &
+                                        "exner_tot_inc", rho_inc_name,             &
+                                         n_acc_ins_inc_name="n_acc_ins_tot_inc",   &
+                                         acc_ins_du_inc_name="acc_ins_du_tot_inc", &
+                                         n_cor_ins_inc_name="n_cor_ins_tot_inc",   &
+                                         cor_ins_du_inc_name="cor_ins_du_tot_inc" )
 #endif
 
    end subroutine create_iau_fields
@@ -273,17 +296,21 @@ module create_iau_fields_mod
   !>          types associated with additive inflation and the aggregated
   !>          total increment to be added to the prognostic state on any
   !>          given timestep.
-  !> @param[in]     mesh              The current 3d mesh identifier
-  !> @param[in,out] modeldb           The model database
-  !> @param[in]     iau_incs          Type of increment to create fields for
-  !> @param[in]     u_in_w3_inc_name  Name of u_in_w3 increment field
-  !> @param[in]     v_in_w3_inc_name  Name of v_in_w3 increment field
-  !> @param[in]     q_inc_name        Name of q increment field
-  !> @param[in]     qcl_inc_name      Name of qcl increment field
-  !> @param[in]     qcf_inc_name      Name of qcf increment field
-  !> @param[in]     theta_inc_name    Name of theta increment field
-  !> @param[in]     exner_inc_name    Name of exner increment field
-  !> @param[in]     rho_inc_name      Name of rho increment field
+  !> @param[in]     mesh                The current 3d mesh identifier
+  !> @param[in,out] modeldb             The model database
+  !> @param[in]     iau_incs            Type of increment to create fields for
+  !> @param[in]     u_in_w3_inc_name    Name of u_in_w3 increment field
+  !> @param[in]     v_in_w3_inc_name    Name of v_in_w3 increment field
+  !> @param[in]     q_inc_name          Name of q increment field
+  !> @param[in]     qcl_inc_name        Name of qcl increment field
+  !> @param[in]     qcf_inc_name        Name of qcf increment field
+  !> @param[in]     theta_inc_name      Name of theta increment field
+  !> @param[in]     exner_inc_name      Name of exner increment field
+  !> @param[in]     rho_inc_name        Name of rho increment field
+  !> @param[in]     n_acc_ins_inc_name  Name of n_acc_ins increment field (optional)
+  !> @param[in]     acc_ins_du_inc_name Name of acc_ins_du increment field (optional)
+  !> @param[in]     n_cor_ins_inc_name  Name of n_cor_ins increment field (optional)
+  !> @param[in]     cor_ins_du_inc_name Name of cor_ins_du increment field (optional)
   subroutine create_iau_additional_fields( mesh, modeldb, iau_incs, &
                                            u_in_w3_inc_name, &
                                            v_in_w3_inc_name, &
@@ -292,7 +319,11 @@ module create_iau_fields_mod
                                            qcf_inc_name, &
                                            theta_inc_name, &
                                            exner_inc_name, &
-                                           rho_inc_name )
+                                           rho_inc_name, &
+                                           n_acc_ins_inc_name, &
+                                           acc_ins_du_inc_name, &
+                                           n_cor_ins_inc_name, &
+                                           cor_ins_du_inc_name )
 
     implicit none
 
@@ -308,6 +339,11 @@ module create_iau_fields_mod
     character(*),       intent(in)    :: exner_inc_name
     character(*),       intent(in)    :: rho_inc_name
 
+    character(*), intent(in), optional :: n_acc_ins_inc_name
+    character(*), intent(in), optional :: acc_ins_du_inc_name
+    character(*), intent(in), optional :: n_cor_ins_inc_name
+    character(*), intent(in), optional :: cor_ins_du_inc_name
+
     type(field_collection_type), pointer :: iau_inc_fields
     type(function_space_type),   pointer :: w3_fs
     type(function_space_type),   pointer :: wtheta_fs
@@ -320,6 +356,10 @@ module create_iau_fields_mod
     type(field_type) :: theta_inc
     type(field_type) :: exner_inc
     type(field_type) :: rho_inc
+    type(field_type) :: n_acc_ins_inc
+    type(field_type) :: acc_ins_du_inc
+    type(field_type) :: n_cor_ins_inc
+    type(field_type) :: cor_ins_du_inc
 
     procedure(read_interface), pointer :: tmp_read_ptr
 
@@ -380,7 +420,30 @@ module create_iau_fields_mod
     call rho_inc%set_read_behaviour(tmp_read_ptr)
     call iau_inc_fields%add_field(rho_inc)
 
-   end subroutine create_iau_additional_fields
+    ! dust incs
+    if ( iau_dust .and. present( n_acc_ins_inc_name ) ) then
+      call n_acc_ins_inc%initialise( vector_space = wtheta_fs, &
+                                     name=trim(n_acc_ins_inc_name) )
+      call n_acc_ins_inc%set_read_behaviour(tmp_read_ptr)
+      call iau_inc_fields%add_field(n_acc_ins_inc)
+
+      call acc_ins_du_inc%initialise( vector_space = wtheta_fs, &
+                                      name=trim(acc_ins_du_inc_name) )
+      call acc_ins_du_inc%set_read_behaviour(tmp_read_ptr)
+      call iau_inc_fields%add_field(acc_ins_du_inc)
+
+      call n_cor_ins_inc%initialise( vector_space = wtheta_fs, &
+                                     name=trim(n_cor_ins_inc_name) )
+      call n_cor_ins_inc%set_read_behaviour(tmp_read_ptr)
+      call iau_inc_fields%add_field(n_cor_ins_inc)
+
+      call cor_ins_du_inc%initialise( vector_space = wtheta_fs, &
+                                      name=trim(cor_ins_du_inc_name) )
+      call cor_ins_du_inc%set_read_behaviour(tmp_read_ptr)
+      call iau_inc_fields%add_field(cor_ins_du_inc)
+    end if
+
+  end subroutine create_iau_additional_fields
 #endif
 
 end module create_iau_fields_mod
